@@ -30,6 +30,9 @@ import java.util.List;
 @RequestMapping("/api/contacts")
 public class ContactController {
 
+    private static final int MAX_REPLACE = 200_000;
+    private static final int MAX_GENERATE = 100_000;
+
     private final ContactService service;
     private final ContactStore store;
 
@@ -90,6 +93,10 @@ public class ContactController {
 
     @PutMapping
     public CountResponse replaceAll(@RequestBody List<NewContact> body) {
+        if (body.size() > MAX_REPLACE) {
+            throw new IllegalArgumentException("Слишком много контактов в запросе: " + body.size()
+                    + ", максимум " + MAX_REPLACE);
+        }
         List<Contact> contacts = new ArrayList<>(body.size());
         for (NewContact item : body) {
             contacts.add(item.toContact());
@@ -100,7 +107,7 @@ public class ContactController {
 
     @PostMapping("/generate")
     public CountResponse generate(@RequestParam(name = "count", defaultValue = "100") int count) {
-        int target = Math.max(0, Math.min(count, 1_000_000));
+        int target = Math.max(0, Math.min(count, MAX_GENERATE));
         ContactGenerator generator = new ContactGenerator();
         int added = 0;
         while (added < target) {
@@ -138,6 +145,9 @@ public class ContactController {
     }
 
     public static class NotEditableException extends RuntimeException {
+
+        private static final long serialVersionUID = 1L;
+
         public NotEditableException(String name, String type) {
             super("Контакт '" + name + "' типа " + type + " нельзя изменить");
         }

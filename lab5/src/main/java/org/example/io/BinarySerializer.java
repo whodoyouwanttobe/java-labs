@@ -8,6 +8,7 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.EOFException;
 import java.io.IOException;
+import java.io.ObjectInputFilter;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.io.ObjectStreamException;
@@ -78,7 +79,23 @@ public class BinarySerializer implements Serializer {
     }
 
     private ObjectInputStream openStream(Path file) throws IOException {
-        return new ObjectInputStream(new ByteArrayInputStream(unpack(Files.readAllBytes(file))));
+        ObjectInputStream in = new ObjectInputStream(new ByteArrayInputStream(unpack(Files.readAllBytes(file))));
+        in.setObjectInputFilter(BinarySerializer::filter);
+        return in;
+    }
+
+    private static ObjectInputFilter.Status filter(ObjectInputFilter.FilterInfo info) {
+        Class<?> type = info.serialClass();
+        if (type == null) {
+            return ObjectInputFilter.Status.UNDECIDED;
+        }
+        while (type.isArray()) {
+            type = type.getComponentType();
+        }
+        if (type.isPrimitive() || type.getName().startsWith("org.example.model.")) {
+            return ObjectInputFilter.Status.ALLOWED;
+        }
+        return ObjectInputFilter.Status.REJECTED;
     }
 
     private byte[] pack(byte[] data) {

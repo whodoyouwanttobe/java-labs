@@ -13,7 +13,7 @@
         <maven.compiler.release>21</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <javafx.version>21.0.2</javafx.version>
-        <jackson.version>2.17.0</jackson.version>
+        <jackson.version>2.17.3</jackson.version>
         <junit.version>5.10.2</junit.version>
     </properties>
 
@@ -44,6 +44,10 @@
                 <version>3.11.0</version>
                 <configuration>
                     <parameters>true</parameters>
+                    <compilerArgs>
+                        <arg>-Xlint:all</arg>
+                        <arg>-Xlint:-processing</arg>
+                    </compilerArgs>
                 </configuration>
             </plugin>
             <plugin>

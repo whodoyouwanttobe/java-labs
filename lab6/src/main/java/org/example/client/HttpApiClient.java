@@ -143,7 +143,6 @@ public class HttpApiClient implements ApiClient {
                 return node.get("title").asText();
             }
         } catch (Exception ignored) {
-            // тело не JSON — покажем только код
         }
         return "HTTP " + response.statusCode();
     }
