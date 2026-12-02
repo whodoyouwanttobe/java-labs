@@ -142,7 +142,7 @@ public class HttpApiClient implements ApiClient {
             if (node != null && node.hasNonNull("title")) {
                 return node.get("title").asText();
             }
-        } catch (Exception ignored) {
+        } catch (IOException ignored) {
         }
         return "HTTP " + response.statusCode();
     }
