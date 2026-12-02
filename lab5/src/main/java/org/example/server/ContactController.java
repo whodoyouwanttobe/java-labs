@@ -30,7 +30,7 @@ import java.util.List;
 @RequestMapping("/api/contacts")
 public class ContactController {
 
-    private static final int MAX_REPLACE = 200_000;
+    private static final int MAX_REPLACE = 100_000;
     private static final int MAX_GENERATE = 100_000;
 
     private final ContactService service;
