@@ -1,6 +1,7 @@
 package org.example.ui;
 
 import javafx.application.Application;
+import javafx.application.Platform;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.concurrent.Task;
@@ -398,14 +399,14 @@ public class MainApp extends Application {
                 return client.findAll("", MAX_FETCH);
             }
         };
-        task.setOnSucceeded(event -> {
+        task.setOnSucceeded(event -> Platform.runLater(() -> {
             applySnapshot(task.getValue(), prefix);
             refreshInFlight.set(false);
             if (refreshQueued.getAndSet(false)) {
                 refresh();
             }
-        });
-        task.setOnFailed(event -> {
+        }));
+        task.setOnFailed(event -> Platform.runLater(() -> {
             refreshInFlight.set(false);
             rows.clear();
             statusBar.setStatus("Сервер недоступен");
@@ -414,7 +415,7 @@ public class MainApp extends Application {
                 Throwable cause = task.getException();
                 Alerts.error(cause == null ? "Сервер недоступен" : cause.getMessage());
             }
-        });
+        }));
         network.submit(task);
     }
 
