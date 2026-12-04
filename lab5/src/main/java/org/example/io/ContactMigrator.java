@@ -10,7 +10,7 @@ public class ContactMigrator {
 
     public static void migrateV1ToV2(ContactDto dto) throws SerializationException {
         if (dto == null) {
-            throw new SerializationException("Пустая запись контакта");
+            throw new SerializationException(SerializationError.MISSING_FIELD, "Пустая запись контакта");
         }
         if (dto.updatedAt == null || dto.updatedAt.isBlank()) {
             dto.updatedAt = Contact.DEFAULT_UPDATED_AT;
@@ -19,7 +19,7 @@ public class ContactMigrator {
 
     public static void migrateV2ToV3(ContactDto dto) throws SerializationException {
         if (dto == null) {
-            throw new SerializationException("Пустая запись контакта");
+            throw new SerializationException(SerializationError.MISSING_FIELD, "Пустая запись контакта");
         }
         if (dto.note == null) {
             dto.note = Contact.DEFAULT_NOTE;
@@ -29,7 +29,7 @@ public class ContactMigrator {
     public static void migrate(ContactFileDto data) throws SerializationException {
         checkVersion(data == null ? 0 : data.schemaVersion);
         if (data.contacts == null) {
-            throw new SerializationException("В файле нет списка контактов");
+            throw new SerializationException(SerializationError.MISSING_FIELD, "В файле нет списка контактов");
         }
         while (data.schemaVersion < Serializer.SCHEMA_VERSION) {
             if (data.schemaVersion == 1) {
@@ -47,10 +47,14 @@ public class ContactMigrator {
     }
 
     public static void checkVersion(int version) throws SerializationException {
-        if (version < Serializer.MIN_SCHEMA_VERSION || version > Serializer.SCHEMA_VERSION) {
-            throw new SerializationException("Версия файла " + version
-                    + " не поддерживается, допустимы " + Serializer.MIN_SCHEMA_VERSION
-                    + ".." + Serializer.SCHEMA_VERSION);
+        if (version > Serializer.SCHEMA_VERSION) {
+            throw new SerializationException(SerializationError.VERSION_TOO_NEW,
+                    "Файл версии " + version + " новее поддерживаемой " + Serializer.SCHEMA_VERSION);
+        }
+        if (version < Serializer.MIN_SCHEMA_VERSION) {
+            throw new SerializationException(SerializationError.BAD_VERSION,
+                    "Версия файла " + version + " не поддерживается, допустимы "
+                            + Serializer.MIN_SCHEMA_VERSION + ".." + Serializer.SCHEMA_VERSION);
         }
     }
 
@@ -76,13 +80,16 @@ public class ContactMigrator {
 
     public static Contact fromDto(ContactDto dto, int number) throws SerializationException {
         if (dto == null) {
-            throw new SerializationException("Запись " + number + ": пустая запись");
+            throw new SerializationException(SerializationError.MISSING_FIELD,
+                    "Запись " + number + ": пустая запись");
         }
         if (dto.name == null || dto.name.isBlank()) {
-            throw new SerializationException("Запись " + number + ": нет имени");
+            throw new SerializationException(SerializationError.MISSING_FIELD,
+                    "Запись " + number + ": нет имени");
         }
         if (dto.type == null) {
-            throw new SerializationException("Запись " + number + ": нет типа");
+            throw new SerializationException(SerializationError.MISSING_FIELD,
+                    "Запись " + number + ": нет типа");
         }
         String updatedAt = dto.updatedAt == null || dto.updatedAt.isBlank()
                 ? Contact.DEFAULT_UPDATED_AT : dto.updatedAt;
@@ -95,13 +102,14 @@ public class ContactMigrator {
                 return new EmergencyContact(dto.name, dto.phone, dto.email, dto.organization, updatedAt, note);
             case "Corporate":
                 if (!CorporateContact.isValidInternalNumber(dto.internalNumber)) {
-                    throw new SerializationException("Запись " + number + ": во внутреннем номере не только цифры");
+                    throw new SerializationException(SerializationError.BAD_VALUE,
+                            "Запись " + number + ": во внутреннем номере не только цифры");
                 }
                 return new CorporateContact(dto.name, dto.phone, dto.email, dto.organization,
                         dto.position, dto.internalNumber, updatedAt, note);
             default:
-                throw new SerializationException("Запись " + number + ": неизвестный тип " + dto.type);
+                throw new SerializationException(SerializationError.UNKNOWN_TYPE,
+                        "Запись " + number + ": неизвестный тип " + dto.type);
         }
     }
 }
-

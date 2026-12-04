@@ -12,7 +12,17 @@ public class ContactStore {
         }
     }
 
+    /** Добавляет все контакты; при дубликате бросает {@link DuplicateKeyException}. */
+    public synchronized void addAll(Contact[] contacts) {
+        for (Contact contact : contacts) {
+            add(contact);
+        }
+    }
+
     public synchronized void update(String oldName, Contact contact) {
+        if (trie.get(oldName) == null) {
+            throw new KeyNotFoundException(oldName);
+        }
         boolean renamed = !Trie.normalize(oldName).equals(Trie.normalize(contact.getName()));
         if (renamed && trie.get(contact.getName()) != null) {
             throw new DuplicateKeyException(contact.getName());
@@ -34,7 +44,8 @@ public class ContactStore {
     }
 
     public synchronized Contact[] findByPrefix(String prefix, int limit) {
-        Contact[] result = new Contact[Math.min(limit, trie.countWithPrefix(prefix))];
+        int capped = Math.max(0, limit);
+        Contact[] result = new Contact[Math.min(capped, trie.countWithPrefix(prefix))];
         trie.collect(prefix, result);
         return result;
     }
@@ -55,8 +66,27 @@ public class ContactStore {
         return trie.nodeCount();
     }
 
+    public synchronized void clear() {
+        trie.clear();
+    }
+
+    /**
+     * Полностью заменяет содержимое. Если новый набор не проходит проверку (дубликаты),
+     * прежнее содержимое восстанавливается — обмен атомарный для читателей.
+     */
+    public synchronized void replaceAll(Contact[] contacts) {
+        Contact[] previous = toArray();
+        trie.clear();
+        try {
+            addAll(contacts);
+        } catch (RuntimeException error) {
+            trie.clear();
+            addAll(previous);
+            throw error;
+        }
+    }
+
     public synchronized TrieNodeView snapshot(String prefix, int maxNodes) {
         return trie.snapshot(prefix, maxNodes);
     }
 }
-

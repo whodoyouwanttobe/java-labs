@@ -141,6 +141,16 @@ public class Trie<V> {
         return nodeCount;
     }
 
+    /** Полная очистка структуры: корень остаётся, но без детей и значений. */
+    public void clear() {
+        root.value = null;
+        root.count = 0;
+        root.letters = new char[0];
+        root.children = Node.newArray(0);
+        root.childCount = 0;
+        nodeCount = 1;
+    }
+
     public TrieNodeView snapshot(String prefix, int maxNodes) {
         Node<V> start = find(normalizePrefix(prefix));
         if (start == null) {

@@ -47,9 +47,9 @@ public class BinarySerializer implements Serializer {
             ContactMigrator.checkVersion(version);
             return version;
         } catch (EOFException e) {
-            throw new SerializationException("Файл пустой или обрывается раньше времени");
+            throw new SerializationException(SerializationError.EMPTY_FILE, "Файл пустой или обрывается раньше времени");
         } catch (ObjectStreamException e) {
-            throw new SerializationException("Файл повреждён или это не файл справочника");
+            throw new SerializationException(SerializationError.BAD_FORMAT, "Файл повреждён или это не файл справочника");
         }
     }
 
@@ -72,9 +72,9 @@ public class BinarySerializer implements Serializer {
             }
             return contacts;
         } catch (EOFException e) {
-            throw new SerializationException("Файл пустой или обрывается раньше времени");
+            throw new SerializationException(SerializationError.EMPTY_FILE, "Файл пустой или обрывается раньше времени");
         } catch (ObjectStreamException | ClassNotFoundException | ClassCastException e) {
-            throw new SerializationException("Файл повреждён или это не файл справочника");
+            throw new SerializationException(SerializationError.BAD_FORMAT, "Файл повреждён или это не файл справочника");
         }
     }
 
