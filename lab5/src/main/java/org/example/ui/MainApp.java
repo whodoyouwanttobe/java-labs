@@ -16,9 +16,6 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 import javafx.stage.FileChooser;
 import javafx.stage.Stage;
-import org.example.api.ContactAlreadyExistsException;
-import org.example.api.ContactFacade;
-import org.example.api.ContactNotFoundException;
 import org.example.csv.CsvParseException;
 import org.example.io.Serializer;
 import org.example.model.Contact;
@@ -27,6 +24,7 @@ import org.example.model.Editable;
 import org.example.server.ContactService;
 import org.example.server.ServerApp;
 import org.example.store.ContactStore;
+import org.example.store.DuplicateKeyException;
 import org.example.tasks.ExportTask;
 import org.example.tasks.GenerateTask;
 import org.example.tasks.ImportTask;
@@ -49,8 +47,8 @@ public class MainApp extends Application {
     private static final int MAX_ERRORS_SHOWN = 20;
 
     private ConfigurableApplicationContext context;
+    private ContactService service;
     private ContactStore store;
-    private ContactFacade facade;
     private final AtomicBoolean refreshPending = new AtomicBoolean();
     private final ObservableList<Contact> rows = FXCollections.observableArrayList();
     private String lastKey;
@@ -81,11 +79,18 @@ public class MainApp extends Application {
     }
 
     @Override
+    public void stop() {
+        if (context != null) {
+            context.close();
+        }
+    }
+
+    @Override
     public void start(Stage stage) {
         this.stage = stage;
+        service = context.getBean(ContactService.class);
         store = context.getBean(ContactStore.class);
-        facade = new ServiceContactFacade(context.getBean(ContactService.class));
-        facade.addChangeListener(this::onStoreChanged);
+        service.addChangeListener(this::onStoreChanged);
         runner.setOnCancelled(() -> {
             refresh();
             statusBar.setStatus("Операция отменена");
@@ -113,22 +118,6 @@ public class MainApp extends Application {
         stage.setScene(new Scene(root, 1280, 720));
         stage.show();
         refresh();
-    }
-
-    @Override
-    public void stop() {
-        if (context != null) {
-            context.close();
-        }
-    }
-
-    private void onStoreChanged() {
-        if (refreshPending.compareAndSet(false, true)) {
-            Platform.runLater(() -> {
-                refreshPending.set(false);
-                refresh();
-            });
-        }
     }
 
     private void watchSelection() {
@@ -159,7 +148,7 @@ public class MainApp extends Application {
         Button refreshButton = new Button("Обновить");
         refreshButton.setOnAction(e -> {
             refresh();
-            statusBar.setStatus("Данные обновлены");
+            statusBar.setStatus("Обновлено");
         });
 
         buttonBar.getChildren().addAll(loadButton, saveButton, importButton, exportButton,
@@ -194,10 +183,10 @@ public class MainApp extends Application {
         ContactStore newStore = new ContactStore();
         LoadCsvTask task = new LoadCsvTask(file.toPath(), newStore);
         runner.setOnSuccess(() -> {
-            facade.replaceAll(newStore.toArray());
+            service.replaceAll(newStore.toArray());
             lastKey = null;
             refresh();
-            statusBar.setStatus("Загружено контактов: " + facade.size());
+            statusBar.setStatus("Загружено контактов: " + service.size());
             if (!task.getValue().isEmpty()) {
                 showLoadErrors(task.getValue());
             }
@@ -215,7 +204,7 @@ public class MainApp extends Application {
     }
 
     private void saveCsv() {
-        if (facade.isEmpty()) {
+        if (service.size() == 0) {
             Alerts.error("Справочник пуст, нечего сохранять");
             return;
         }
@@ -226,7 +215,7 @@ public class MainApp extends Application {
             return;
         }
         runner.setOnSuccess(() -> statusBar.setStatus("Сохранено в " + file.getName()));
-        runner.run(new SaveCsvTask(file.toPath(), facade.all()));
+        runner.run(new SaveCsvTask(file.toPath(), service.toArray()));
     }
 
     private FileChooser csvChooser() {
@@ -254,7 +243,7 @@ public class MainApp extends Application {
         ContactStore newStore = new ContactStore();
         ImportTask task = new ImportTask(file.toPath(), newStore);
         runner.setOnSuccess(() -> {
-            facade.replaceAll(newStore.toArray());
+            service.replaceAll(newStore.toArray());
             lastKey = null;
             refresh();
             statusBar.setStatus("Импортировано контактов: " + task.getValue());
@@ -263,7 +252,7 @@ public class MainApp extends Application {
     }
 
     private void exportFile() {
-        if (facade.isEmpty()) {
+        if (service.size() == 0) {
             Alerts.error("Справочник пуст, нечего сохранять");
             return;
         }
@@ -279,7 +268,7 @@ public class MainApp extends Application {
         }
         File file = withExtension(chosen, chooser.getSelectedExtensionFilter());
         runner.setOnSuccess(() -> statusBar.setStatus("Экспортировано в " + file.getName() + " (v" + version.get() + ")"));
-        runner.run(new ExportTask(file.toPath(), facade.all(), version.get()));
+        runner.run(new ExportTask(file.toPath(), service.toArray(), version.get()));
     }
 
     private File withExtension(File file, FileChooser.ExtensionFilter filter) {
@@ -301,12 +290,12 @@ public class MainApp extends Application {
     private void addContact() {
         new ContactDialog(null).showAndWait().ifPresent(contact -> {
             try {
-                facade.add(contact);
+                service.add(contact);
                 lastKey = contact.getName();
                 refresh();
                 table.getSelectionModel().select(contact);
                 statusBar.setStatus("Добавлен " + contact.getName());
-            } catch (ContactAlreadyExistsException e) {
+            } catch (DuplicateKeyException e) {
                 Alerts.error(e.getMessage());
             }
         });
@@ -319,12 +308,12 @@ public class MainApp extends Application {
         }
         new ContactDialog((CorporateContact) selected).showAndWait().ifPresent(changed -> {
             try {
-                facade.update(selected.getName(), changed);
+                service.update(selected.getName(), changed);
                 lastKey = changed.getName();
                 refresh();
                 table.getSelectionModel().select(changed);
                 statusBar.setStatus("Изменён " + changed.getName());
-            } catch (ContactAlreadyExistsException | ContactNotFoundException e) {
+            } catch (DuplicateKeyException e) {
                 Alerts.error(e.getMessage());
             }
         });
@@ -335,7 +324,7 @@ public class MainApp extends Application {
         if (selected == null || !Alerts.confirm("Удалить " + selected.getName() + "?")) {
             return;
         }
-        facade.remove(selected.getName());
+        service.remove(selected.getName());
         lastKey = selected.getName();
         refresh();
         statusBar.setStatus("Удалён " + selected.getName());
@@ -347,17 +336,16 @@ public class MainApp extends Application {
             return;
         }
         lastKey = name;
-        Optional<Contact> found = facade.find(name);
-        if (found.isEmpty()) {
+        Contact found = service.find(name);
+        if (found == null) {
             statusBar.setStatus("Не найден: " + name);
             drawTrie();
             return;
         }
-        Contact contact = found.get();
         prefixField.clear();
-        table.getSelectionModel().select(contact);
-        table.scrollTo(contact);
-        statusBar.setStatus("Найден: " + contact.getName());
+        table.getSelectionModel().select(found);
+        table.scrollTo(found);
+        statusBar.setStatus("Найден: " + found.getName());
         drawTrie();
     }
 
@@ -381,17 +369,26 @@ public class MainApp extends Application {
         runner.run(task);
     }
 
+    private void onStoreChanged() {
+        if (refreshPending.compareAndSet(false, true)) {
+            Platform.runLater(() -> {
+                refreshPending.set(false);
+                refresh();
+            });
+        }
+    }
+
     private void refresh() {
         String prefix = prefixField.getText();
-        rows.setAll(facade.findAll(prefix));
-        foundLabel.setText("Найдено: " + facade.count(prefix));
-        statusBar.setSize("Всего контактов: " + facade.size() + ", узлов в дереве: " + facade.nodeCount());
+        rows.setAll(service.findByPrefix(prefix, service.size()));
+        foundLabel.setText("Найдено: " + service.countByPrefix(prefix));
+        statusBar.setSize("Всего контактов: " + service.size() + ", узлов в дереве: " + service.nodeCount());
         drawTrie();
     }
 
     private void drawTrie() {
         String prefix = prefixField.getText();
-        triePane.draw(facade.snapshot(prefix, MAX_TRIE_NODES), prefix, lastKey);
+        triePane.draw(service.snapshot(prefix, MAX_TRIE_NODES), prefix, lastKey);
     }
 }
 

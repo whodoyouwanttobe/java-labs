@@ -15,6 +15,7 @@
         <javafx.version>21.0.2</javafx.version>
         <jackson.version>2.17.0</jackson.version>
         <junit.version>5.10.2</junit.version>
+        <jqwik.version>1.9.2</jqwik.version>
     </properties>
 
     <dependencies>
@@ -32,6 +33,13 @@
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>
             <version>${junit.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <!-- Property-based тесты: генерация случайных документов вместо ручных фикстур. -->
+        <dependency>
+            <groupId>net.jqwik</groupId>
+            <artifactId>jqwik</artifactId>
+            <version>${jqwik.version}</version>
             <scope>test</scope>
         </dependency>
     </dependencies>
@@ -62,6 +70,40 @@
                 <version>0.0.8</version>
                 <configuration>
                     <mainClass>org.example/org.example.Main</mainClass>
+                </configuration>
+            </plugin>
+            <!--
+                Мутационное тестирование: проверяем не «тесты зелёные», а «тесты ловят баги».
+                Запуск: mvn -Ppit test  (или mvn org.pitest:pitest-maven:mutationCoverage)
+                Отчёт: target/pit-reports/index.html и mutations.xml
+            -->
+            <plugin>
+                <groupId>org.pitest</groupId>
+                <artifactId>pitest-maven</artifactId>
+                <version>1.16.1</version>
+                <dependencies>
+                    <dependency>
+                        <groupId>org.pitest</groupId>
+                        <artifactId>pitest-junit5-plugin</artifactId>
+                        <version>1.2.1</version>
+                    </dependency>
+                </dependencies>
+                <configuration>
+                    <targetClasses>
+                        <param>org.example.io.*</param>
+                    </targetClasses>
+                    <targetTests>
+                        <param>org.example.io.*</param>
+                    </targetTests>
+                    <outputFormats>
+                        <param>HTML</param>
+                        <param>XML</param>
+                        <param>CSV</param>
+                    </outputFormats>
+                    <timestampedReports>false</timestampedReports>
+                    <threads>2</threads>
+                    <timeoutConst>4000</timeoutConst>
+                    <mutationThreshold>55</mutationThreshold>
                 </configuration>
             </plugin>
         </plugins>

@@ -35,3 +35,36 @@
 | `ui/StatusBarView`, `ui/TaskRunner` | нижняя панель состояния и запуск фоновых задач |
 | `io/MigrationTest` | тесты шагов миграции `v1 -> v2 -> v3`, дефолтных значений, downgrade в `v1`/`v2` и ошибок |
 
+## Property-based и мутационное тестирование (надстройка «максимум»)
+
+`src/test/java/org/example/io/MigrationPropertyTest` — jqwik: 6 property примерно на 1000 генераций
+(в каждой до 25 записей, то есть больше 10 000 сгенерированных контактов). Проверяются инварианты,
+а не отдельные примеры:
+
+| Property | Что доказывает |
+|---|---|
+| `v1BecomesV3AndFillsDefaultsWithoutLosingFields` | 300 документов v1: версия 3, дефолты не `null`, все поля сохранены |
+| `migrationIsIdempotent` | повторная миграция ничего не меняет |
+| `v2KeepsExistingUpdatedAtAndAddsNote` | v2 → v3 не затирает уже заполненную дату |
+| `rejectsSchemasOutsideSupportedRange` | версии вне 1..3 → `SerializationException` |
+| `downgradeToV1LosesOnlyNewFields` | v3 → v1 → v3 теряет только новые поля, остальное совпадает |
+| `missingContactListIsReported` | файл без `contacts` отвергается на любой поддерживаемой версии |
+
+```bash
+mvn test
+```
+
+Мутационное тестирование (PIT):
+
+```bash
+mvn org.pitest:pitest-maven:mutationCoverage
+```
+
+Отчёт: `target/pit-reports/index.html`. Текущий результат на `org.example.io.*`:
+**97 мутаций, 83 убито (86%), test strength 87%, покрытие строк 93%.**
+Копия сводки и машинного отчёта — `pit/summary.txt` и `pit/mutations.csv`.
+
+**Зачем это на защите.** «Зелёные тесты» не доказывают, что тесты что-то проверяют. PIT вносит
+в байт-код мелкие поломки (`<` → `<=`, `+` → `-`, возврат `null`) и смотрит, падает ли тест.
+Оставшиеся 14 мутантов — честный материал для улучшения тестов, а не повод их скрывать.
+

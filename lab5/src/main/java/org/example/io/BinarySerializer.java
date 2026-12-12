@@ -8,6 +8,7 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.EOFException;
 import java.io.IOException;
+import java.io.ObjectInputFilter;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.io.ObjectStreamException;
@@ -46,9 +47,9 @@ public class BinarySerializer implements Serializer {
             ContactMigrator.checkVersion(version);
             return version;
         } catch (EOFException e) {
-            throw new SerializationException("Файл пустой или обрывается раньше времени");
+            throw new SerializationException(SerializationError.EMPTY_FILE, "Файл пустой или обрывается раньше времени");
         } catch (ObjectStreamException e) {
-            throw new SerializationException("Файл повреждён или это не файл справочника");
+            throw new SerializationException(SerializationError.BAD_FORMAT, "Файл повреждён или это не файл справочника");
         }
     }
 
@@ -71,14 +72,30 @@ public class BinarySerializer implements Serializer {
             }
             return contacts;
         } catch (EOFException e) {
-            throw new SerializationException("Файл пустой или обрывается раньше времени");
+            throw new SerializationException(SerializationError.EMPTY_FILE, "Файл пустой или обрывается раньше времени");
         } catch (ObjectStreamException | ClassNotFoundException | ClassCastException e) {
-            throw new SerializationException("Файл повреждён или это не файл справочника");
+            throw new SerializationException(SerializationError.BAD_FORMAT, "Файл повреждён или это не файл справочника");
         }
     }
 
     private ObjectInputStream openStream(Path file) throws IOException {
-        return new ObjectInputStream(new ByteArrayInputStream(unpack(Files.readAllBytes(file))));
+        ObjectInputStream in = new ObjectInputStream(new ByteArrayInputStream(unpack(Files.readAllBytes(file))));
+        in.setObjectInputFilter(BinarySerializer::filter);
+        return in;
+    }
+
+    private static ObjectInputFilter.Status filter(ObjectInputFilter.FilterInfo info) {
+        Class<?> type = info.serialClass();
+        if (type == null) {
+            return ObjectInputFilter.Status.UNDECIDED;
+        }
+        while (type.isArray()) {
+            type = type.getComponentType();
+        }
+        if (type.isPrimitive() || type.getName().startsWith("org.example.model.")) {
+            return ObjectInputFilter.Status.ALLOWED;
+        }
+        return ObjectInputFilter.Status.REJECTED;
     }
 
     private byte[] pack(byte[] data) {

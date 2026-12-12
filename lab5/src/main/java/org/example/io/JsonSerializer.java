@@ -55,7 +55,7 @@ public class JsonSerializer implements Serializer {
         try {
             return mapper.readValue(file.toFile(), ContactFileDto.class);
         } catch (JsonProcessingException e) {
-            throw new SerializationException("Файл повреждён или это не файл справочника");
+            throw new SerializationException(SerializationError.BAD_FORMAT, "Файл повреждён или это не файл справочника");
         }
     }
 }

@@ -1,0 +1,7 @@
+PIT mutation coverage — lab4, пакет org.example.io
+Дата: 2026-12-12
+Мутаций: 97, убито: 83 (86%), выжило: 14, без покрытия: 2
+Test strength: 87%
+Line coverage (mutated classes): 137/148 (93%)
+Порог сборки mutationThreshold: 55 — пройден.
+Полный отчёт: lab4/target/pit-reports/index.html (пересобрать: mvn org.pitest:pitest-maven:mutationCoverage)
