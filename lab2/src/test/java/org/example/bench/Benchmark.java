@@ -4,34 +4,59 @@ import org.example.generator.ContactGenerator;
 import org.example.model.Contact;
 import org.example.store.ContactStore;
 
+import java.util.Arrays;
 import java.util.TreeMap;
 
+/**
+ * Замеры Trie против TreeMap для отчёта ЛР2.
+ *
+ * <p>Сначала {@link #WARMUP} прогревочных прогонов — JIT выходит на устойчивый режим.
+ * Затем {@link #RUNS} измерений; в таблицу идут p50 и p95, потому что среднее скрывает хвосты.
+ *
+ * <p>Запуск: {@code mvn -q test-compile exec:java -Dexec.classpathScope=test
+ * -Dexec.mainClass=org.example.bench.Benchmark}
+ */
 public class Benchmark {
 
     private static final int[] SIZES = {10_000, 100_000};
-    private static final int RUNS = 5;
+    private static final int WARMUP = 3;
+    private static final int RUNS = 7;
+    private static final int OPERATIONS = 5;
     private static final int PREFIX_QUERIES = 1000;
     private static final int PREFIX_LIMIT = 10;
 
     private static long checksum;
 
     public static void main(String[] args) {
-        System.out.println("| N | Операция | Trie, мс | TreeMap, мс |");
-        System.out.println("|---|---|---|---|");
+        System.out.println("| N | Операция | Trie p50 | TreeMap p50 | Trie p95 | TreeMap p95 |");
+        System.out.println("|---|---|---|---|---|---|");
+
         for (int n : SIZES) {
             Contact[] contacts = generate(n);
             String[] prefixes = prefixes(contacts);
-            measure(contacts, prefixes);
 
-            double[] trie = new double[5];
-            double[] treeMap = new double[5];
-            for (int run = 0; run < RUNS; run++) {
-                add(trie, measure(contacts, prefixes));
-                add(treeMap, measureTreeMap(contacts, prefixes));
+            for (int w = 0; w < WARMUP; w++) {
+                measure(contacts, prefixes);
+                measureTreeMap(contacts, prefixes);
             }
-            String[] operations = {"вставка", "поиск", "автодополнение x1000", "подсчёт в поддереве x1000", "удаление"};
-            for (int i = 0; i < operations.length; i++) {
-                System.out.printf("| %d | %s | %.2f | %.2f |%n", n, operations[i], trie[i] / RUNS, treeMap[i] / RUNS);
+
+            double[][] trie = new double[OPERATIONS][RUNS];
+            double[][] treeMap = new double[OPERATIONS][RUNS];
+            for (int run = 0; run < RUNS; run++) {
+                double[] trieTimes = measure(contacts, prefixes);
+                double[] treeTimes = measureTreeMap(contacts, prefixes);
+                for (int op = 0; op < OPERATIONS; op++) {
+                    trie[op][run] = trieTimes[op];
+                    treeMap[op][run] = treeTimes[op];
+                }
+            }
+
+            String[] operations = {"вставка", "поиск", "автодополнение x1000",
+                    "подсчёт в поддереве x1000", "удаление"};
+            for (int op = 0; op < OPERATIONS; op++) {
+                System.out.printf("| %d | %s | %.2f | %.2f | %.2f | %.2f |%n", n, operations[op],
+                        percentile(trie[op], 50), percentile(treeMap[op], 50),
+                        percentile(trie[op], 95), percentile(treeMap[op], 95));
             }
         }
         System.out.println("Контрольная сумма: " + checksum);
@@ -39,7 +64,7 @@ public class Benchmark {
 
     private static double[] measure(Contact[] contacts, String[] prefixes) {
         ContactStore store = new ContactStore();
-        double[] times = new double[5];
+        double[] times = new double[OPERATIONS];
 
         long start = System.nanoTime();
         for (Contact c : contacts) {
@@ -75,7 +100,7 @@ public class Benchmark {
 
     private static double[] measureTreeMap(Contact[] contacts, String[] prefixes) {
         TreeMap<String, Contact> map = new TreeMap<>();
-        double[] times = new double[5];
+        double[] times = new double[OPERATIONS];
 
         long start = System.nanoTime();
         for (Contact c : contacts) {
@@ -130,10 +155,12 @@ public class Benchmark {
         return prefixes;
     }
 
-    private static void add(double[] sum, double[] times) {
-        for (int i = 0; i < sum.length; i++) {
-            sum[i] += times[i];
-        }
+    /** Перцентиль по уже отсортированной копии: ближайший ранг. */
+    private static double percentile(double[] values, int percent) {
+        double[] sorted = Arrays.copyOf(values, values.length);
+        Arrays.sort(sorted);
+        int index = (int) Math.ceil(percent / 100.0 * sorted.length) - 1;
+        return sorted[Math.max(0, Math.min(sorted.length - 1, index))];
     }
 
     private static double millis(long start) {
