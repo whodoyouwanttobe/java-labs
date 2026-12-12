@@ -10,9 +10,11 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class CsvLoaderTest {
 
@@ -23,37 +25,43 @@ class CsvLoaderTest {
     void savedContactsAreLoadedBack() throws IOException {
         Contact[] contacts = {
                 new Contact("Анна", "+7", "a@mail.ru", "НГТУ"),
-                new CorporateContact("Борис; мл.", "+8", "b@mail.ru", "ООО \"Рога\"", "Инженер", "12")
+                new CorporateContact("Борис", "+8", "b@mail.ru", "ООО \"Рога\"", "Инженер", "12")
         };
         Path file = dir.resolve("contacts.csv");
         new CsvSaver().save(file, contacts);
 
         ContactStore store = new ContactStore();
-        LoadResult result = new CsvLoader().load(file, store);
+        List<CsvParseException> errors = new CsvLoader().load(file, store);
 
-        assertFalse(result.hasErrors());
-        assertEquals(contacts[1], store.find("Борис; мл."));
+        assertTrue(errors.isEmpty());
+        assertEquals(contacts[1], store.find("Борис"));
+    }
+
+    @Test
+    void separatorInFieldIsNotSaved() {
+        Contact[] contacts = {new Contact("Борис; мл.", "+8", "", "")};
+        assertThrows(IOException.class, () -> new CsvSaver().save(dir.resolve("bad.csv"), contacts));
     }
 
     @Test
     void duplicateNameIsSkipped() throws IOException {
         Path file = write("Contact;Иван;+7;;НГТУ", "Contact;иван;+8;;НГТУ");
-        LoadResult result = new CsvLoader().load(file, new ContactStore());
-        assertEquals(CsvErrorCode.DUPLICATE_NAME, result.getErrors().get(0).getErrorCode());
+        List<CsvParseException> errors = new CsvLoader().load(file, new ContactStore());
+        assertEquals(CsvErrorCode.DUPLICATE_NAME, errors.get(0).getErrorCode());
     }
 
     @Test
     void unknownTypeIsSkipped() throws IOException {
         Path file = write("Friend;Иван;+7;;НГТУ");
-        LoadResult result = new CsvLoader().load(file, new ContactStore());
-        assertEquals(CsvErrorCode.UNKNOWN_TYPE, result.getErrors().get(0).getErrorCode());
+        List<CsvParseException> errors = new CsvLoader().load(file, new ContactStore());
+        assertEquals(CsvErrorCode.UNKNOWN_TYPE, errors.get(0).getErrorCode());
     }
 
     @Test
     void lettersInInternalNumberAreError() throws IOException {
         Path file = write("Corporate;Иван;+7;;НГТУ;Инженер;12a");
-        LoadResult result = new CsvLoader().load(file, new ContactStore());
-        assertEquals(CsvErrorCode.BAD_NUMBER, result.getErrors().get(0).getErrorCode());
+        List<CsvParseException> errors = new CsvLoader().load(file, new ContactStore());
+        assertEquals(CsvErrorCode.BAD_NUMBER, errors.get(0).getErrorCode());
     }
 
     @Test

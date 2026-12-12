@@ -11,33 +11,33 @@ import java.nio.file.Path;
 
 public class CsvSaver {
 
+    public static final String SEPARATOR = ";";
     public static final String HEADER = "Тип;Имя;Телефон;Email;Организация;Должность;Внутренний номер";
 
     public void save(Path file, Contact[] contacts) throws IOException {
         try (BufferedWriter writer = Files.newBufferedWriter(file, StandardCharsets.UTF_8)) {
             writer.write(HEADER);
             writer.newLine();
-            for (Contact contact : contacts) {
-                writer.write(toLine(contact));
+            for (Contact c : contacts) {
+                String line = c.getType() + field(c.getName()) + field(c.getPhone())
+                        + field(c.getEmail()) + field(c.getOrganization());
+                if (c instanceof CorporateContact) {
+                    CorporateContact corporate = (CorporateContact) c;
+                    line += field(corporate.getPosition()) + field(corporate.getInternalNumber());
+                }
+                writer.write(line);
                 writer.newLine();
             }
         }
     }
 
-    private String toLine(Contact c) {
-        StringBuilder line = new StringBuilder(c.getType());
-        appendField(line, c.getName());
-        appendField(line, c.getPhone());
-        appendField(line, c.getEmail());
-        appendField(line, c.getOrganization());
-        if (c instanceof CorporateContact corporate) {
-            appendField(line, corporate.getPosition());
-            appendField(line, corporate.getInternalNumber());
+    private String field(String value) throws IOException {
+        if (value == null) {
+            return SEPARATOR;
         }
-        return line.toString();
-    }
-
-    private void appendField(StringBuilder line, String value) {
-        line.append(CsvFormat.SEPARATOR).append(CsvFormat.escape(value));
+        if (value.contains(SEPARATOR) || value.contains("\n")) {
+            throw new IOException("Поле \"" + value + "\" содержит ; или перенос строки, в CSV его не записать");
+        }
+        return SEPARATOR + value;
     }
 }

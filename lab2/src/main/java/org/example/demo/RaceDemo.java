@@ -1,7 +1,8 @@
 package org.example.demo;
 
+import org.example.model.Contact;
+import org.example.store.ContactStore;
 import org.example.store.Trie;
-import org.example.store.TrieStore;
 
 public class RaceDemo {
 
@@ -9,18 +10,7 @@ public class RaceDemo {
     private static final int PER_THREAD = 20_000;
 
     public static void main(String[] args) throws InterruptedException {
-        Trie<Integer> trie = new Trie<>();
-        int failed = runThreads(number -> trie.put("k" + number, number));
-        System.out.println("Без синхронизации: ожидали " + THREADS * PER_THREAD
-                + ", в дереве " + trie.size() + ", упавших вставок " + failed);
-
-        TrieStore<Integer> store = new TrieStore<>(number -> "k" + number, Integer[]::new);
-        failed = runThreads(store::add);
-        System.out.println("С synchronized: ожидали " + THREADS * PER_THREAD
-                + ", в дереве " + store.size() + ", упавших вставок " + failed);
-    }
-
-    private static int runThreads(Inserter inserter) throws InterruptedException {
+        Trie<Contact> trie = new Trie<>();
         int[] failed = new int[THREADS];
         Thread[] threads = new Thread[THREADS];
         for (int t = 0; t < THREADS; t++) {
@@ -28,7 +18,8 @@ public class RaceDemo {
             threads[t] = new Thread(() -> {
                 for (int i = 0; i < PER_THREAD; i++) {
                     try {
-                        inserter.insert(i * THREADS + id);
+                        Contact contact = contact(i * THREADS + id);
+                        trie.put(contact.getName(), contact);
                     } catch (RuntimeException e) {
                         failed[id]++;
                     }
@@ -36,15 +27,35 @@ public class RaceDemo {
             });
             threads[t].start();
         }
-        int total = 0;
-        for (int t = 0; t < THREADS; t++) {
-            threads[t].join();
-            total += failed[t];
+        join(threads);
+        int failedTotal = 0;
+        for (int count : failed) {
+            failedTotal += count;
         }
-        return total;
+        System.out.println("Без синхронизации: ожидали " + THREADS * PER_THREAD + ", в дереве " + trie.size()
+                + ", упавших вставок " + failedTotal);
+
+        ContactStore store = new ContactStore();
+        for (int t = 0; t < THREADS; t++) {
+            int id = t;
+            threads[t] = new Thread(() -> {
+                for (int i = 0; i < PER_THREAD; i++) {
+                    store.add(contact(i * THREADS + id));
+                }
+            });
+            threads[t].start();
+        }
+        join(threads);
+        System.out.println("С synchronized: ожидали " + THREADS * PER_THREAD + ", в дереве " + store.size());
     }
 
-    private interface Inserter {
-        void insert(int number);
+    private static Contact contact(int number) {
+        return new Contact("k" + number, "", "", "");
+    }
+
+    private static void join(Thread[] threads) throws InterruptedException {
+        for (Thread thread : threads) {
+            thread.join();
+        }
     }
 }

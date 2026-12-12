@@ -2,7 +2,7 @@ package org.example.generator;
 
 import org.example.model.Contact;
 import org.example.model.CorporateContact;
-import org.example.store.Store;
+import org.example.store.ContactStore;
 
 import java.util.Random;
 
@@ -47,7 +47,7 @@ public class ContactGenerator {
         random = new Random(seed);
     }
 
-    public Contact next(Store<Contact> store) {
+    public Contact next(ContactStore store) {
         counter++;
         String name = uniqueName(store);
         String phone = "+79" + String.format("%09d", random.nextInt(1_000_000_000));
@@ -60,13 +60,13 @@ public class ContactGenerator {
         return new Contact(name, phone, email, organization);
     }
 
-    public void fill(Store<Contact> store, int count) {
+    public void fill(ContactStore store, int count) {
         for (int i = 0; i < count; i++) {
             store.add(next(store));
         }
     }
 
-    private String uniqueName(Store<Contact> store) {
+    private String uniqueName(ContactStore store) {
         String base = pick(LAST_NAMES) + " " + pick(FIRST_NAMES) + " " + pick(PATRONYMICS);
         String name = base;
         int number = 2;

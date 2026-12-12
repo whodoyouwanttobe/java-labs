@@ -44,11 +44,11 @@ public class TriePane extends ScrollPane {
 
     private double drawNode(GraphicsContext g, TrieNodeView node, int depth, String path, String key) {
         double x = MARGIN + depth * STEP_X;
-        TrieNodeView[] children = node.children();
+        TrieNodeView[] children = node.children;
         int shown = shownChildren(node);
         double[] childY = new double[shown];
         for (int i = 0; i < shown; i++) {
-            childY[i] = drawNode(g, children[i], depth + 1, path + children[i].symbol(), key);
+            childY[i] = drawNode(g, children[i], depth + 1, path + children[i].symbol, key);
         }
 
         double y;
@@ -60,12 +60,12 @@ public class TriePane extends ScrollPane {
         }
 
         for (int i = 0; i < shown; i++) {
-            boolean onPath = isOnPath(key, path + children[i].symbol());
+            boolean onPath = isOnPath(key, path + children[i].symbol);
             g.setStroke(onPath ? Color.RED : Color.GRAY);
             g.strokeLine(x + RADIUS, y, x + STEP_X - RADIUS, childY[i]);
         }
 
-        g.setFill(node.hasValue() ? Color.LIGHTGREEN : Color.WHITE);
+        g.setFill(node.hasValue ? Color.LIGHTGREEN : Color.WHITE);
         g.fillOval(x - RADIUS, y - RADIUS, RADIUS * 2, RADIUS * 2);
         g.setStroke(isOnPath(key, path) ? Color.RED : Color.BLACK);
         g.strokeOval(x - RADIUS, y - RADIUS, RADIUS * 2, RADIUS * 2);
@@ -73,9 +73,9 @@ public class TriePane extends ScrollPane {
         g.setFill(Color.BLACK);
         if (depth == 0) {
             String title = path.isEmpty() ? "корень" : path;
-            g.fillText(title + " (" + node.count() + ")", x - RADIUS, y + RADIUS + 12);
+            g.fillText(title + " (" + node.count + ")", x - RADIUS, y + RADIUS + 12);
         } else {
-            g.fillText(String.valueOf(node.symbol()), x - 4, y + 4);
+            g.fillText(String.valueOf(node.symbol), x - 4, y + 4);
         }
         if (shown < children.length) {
             g.fillText("...", x + RADIUS + 3, y + 4);
@@ -85,7 +85,7 @@ public class TriePane extends ScrollPane {
 
     private int shownChildren(TrieNodeView node) {
         int shown = 0;
-        while (shown < node.children().length && node.children()[shown] != null) {
+        while (shown < node.children.length && node.children[shown] != null) {
             shown++;
         }
         return shown;
@@ -98,7 +98,7 @@ public class TriePane extends ScrollPane {
     private int depth(TrieNodeView node) {
         int max = 0;
         for (int i = 0; i < shownChildren(node); i++) {
-            max = Math.max(max, depth(node.children()[i]) + 1);
+            max = Math.max(max, depth(node.children[i]) + 1);
         }
         return max;
     }
@@ -110,7 +110,7 @@ public class TriePane extends ScrollPane {
         }
         int sum = 0;
         for (int i = 0; i < shown; i++) {
-            sum += leaves(node.children()[i]);
+            sum += leaves(node.children[i]);
         }
         return sum;
     }

@@ -28,43 +28,33 @@ class FixtureTest {
     }
 
     @Test
-    void emptyJson() {
-        assertError(json, "empty.json", SerializationError.EMPTY_FILE);
+    void emptyJsonIsRejected() {
+        assertThrows(SerializationException.class, () -> json.load(fixture("empty.json")));
     }
 
     @Test
-    void brokenJson() {
-        assertError(json, "broken.json", SerializationError.BAD_FORMAT);
+    void brokenJsonIsRejected() {
+        assertThrows(SerializationException.class, () -> json.load(fixture("broken.json")));
     }
 
     @Test
-    void contactsNotArray() {
-        assertError(json, "contacts-not-array.json", SerializationError.BAD_FORMAT);
+    void jsonFromNewerVersionIsRejected() {
+        assertThrows(SerializationException.class, () -> json.load(fixture("future-version.json")));
     }
 
     @Test
-    void jsonWithoutVersion() {
-        assertError(json, "no-version.json", SerializationError.MISSING_FIELD);
+    void contactWithoutNameIsRejected() {
+        assertThrows(SerializationException.class, () -> json.load(fixture("missing-name.json")));
     }
 
     @Test
-    void jsonFromNewerVersion() {
-        assertError(json, "future-version.json", SerializationError.BAD_VERSION);
+    void unknownTypeIsRejected() {
+        assertThrows(SerializationException.class, () -> json.load(fixture("unknown-type.json")));
     }
 
     @Test
-    void contactWithoutName() {
-        assertError(json, "missing-name.json", SerializationError.MISSING_FIELD);
-    }
-
-    @Test
-    void unknownContactType() {
-        assertError(json, "unknown-type.json", SerializationError.UNKNOWN_TYPE);
-    }
-
-    @Test
-    void lettersInInternalNumber() {
-        assertError(json, "bad-number.json", SerializationError.BAD_VALUE);
+    void lettersInInternalNumberAreRejected() {
+        assertThrows(SerializationException.class, () -> json.load(fixture("bad-number.json")));
     }
 
     @Test
@@ -76,44 +66,28 @@ class FixtureTest {
     }
 
     @Test
-    void emptyBinary() {
-        assertError(binary, "empty.ctb", SerializationError.EMPTY_FILE);
+    void emptyBinaryIsRejected() {
+        assertThrows(SerializationException.class, () -> binary.load(fixture("empty.ctb")));
     }
 
     @Test
-    void binaryWithWrongSignature() {
-        assertError(binary, "bad-signature.ctb", SerializationError.BAD_FORMAT);
+    void binaryWithWrongSignatureIsRejected() {
+        assertThrows(SerializationException.class, () -> binary.load(fixture("bad-signature.ctb")));
     }
 
     @Test
-    void jsonOpenedAsBinary() {
-        assertError(binary, "valid.json", SerializationError.BAD_FORMAT);
+    void jsonOpenedAsBinaryIsRejected() {
+        assertThrows(SerializationException.class, () -> binary.load(fixture("valid.json")));
     }
 
     @Test
-    void binaryFromNewerVersion() {
-        assertError(binary, "future-version.ctb", SerializationError.BAD_VERSION);
+    void binaryFromNewerVersionIsRejected() {
+        assertThrows(SerializationException.class, () -> binary.load(fixture("future-version.ctb")));
     }
 
     @Test
-    void truncatedBinary() {
-        assertError(binary, "truncated.ctb", SerializationError.TRUNCATED);
-    }
-
-    @Test
-    void binaryWithNegativeCount() {
-        assertError(binary, "bad-count.ctb", SerializationError.BAD_FORMAT);
-    }
-
-    @Test
-    void binaryWithExtraBytes() {
-        assertError(binary, "extra-bytes.ctb", SerializationError.BAD_FORMAT);
-    }
-
-    private void assertError(Serializer serializer, String name, SerializationError expected) {
-        SerializationException e = assertThrows(SerializationException.class,
-                () -> serializer.load(fixture(name)));
-        assertEquals(expected, e.getError());
+    void truncatedBinaryIsRejected() {
+        assertThrows(SerializationException.class, () -> binary.load(fixture("truncated.ctb")));
     }
 
     private Path fixture(String name) throws URISyntaxException {

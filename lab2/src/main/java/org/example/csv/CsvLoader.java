@@ -3,8 +3,8 @@ package org.example.csv;
 import org.example.model.Contact;
 import org.example.model.CorporateContact;
 import org.example.model.EmergencyContact;
+import org.example.store.ContactStore;
 import org.example.store.DuplicateKeyException;
-import org.example.store.Store;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -21,21 +21,20 @@ public class CsvLoader {
     private static final int CORPORATE_FIELDS = 7;
     private static final int PROGRESS_STEP = 500;
 
-    public LoadResult load(Path file, Store<Contact> store) throws IOException {
+    public List<CsvParseException> load(Path file, ContactStore store) throws IOException {
         return load(file, store, (done, total) -> { });
     }
 
-    public LoadResult load(Path file, Store<Contact> store, ProgressListener listener) throws IOException {
+    public List<CsvParseException> load(Path file, ContactStore store, ProgressListener listener) throws IOException {
         long fileSize = Files.size(file);
         long bytesRead = 0;
-        int loaded = 0;
         List<CsvParseException> errors = new ArrayList<>();
 
         try (BufferedReader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
             reader.readLine();
             String line;
             int lineNumber = 1;
-            while ((line = reader.readLine()) != null && !Thread.currentThread().isInterrupted()) {
+            while ((line = reader.readLine()) != null) {
                 lineNumber++;
                 bytesRead += line.getBytes(StandardCharsets.UTF_8).length + 1;
                 if (lineNumber % PROGRESS_STEP == 0) {
@@ -46,7 +45,6 @@ public class CsvLoader {
                 }
                 try {
                     store.add(parseLine(line, lineNumber));
-                    loaded++;
                 } catch (CsvParseException e) {
                     errors.add(e);
                 } catch (DuplicateKeyException e) {
@@ -55,11 +53,11 @@ public class CsvLoader {
             }
         }
         listener.onProgress(fileSize, fileSize);
-        return new LoadResult(loaded, errors);
+        return errors;
     }
 
-    Contact parseLine(String line, int lineNumber) throws CsvParseException {
-        String[] parts = CsvFormat.split(line, lineNumber);
+    private Contact parseLine(String line, int lineNumber) throws CsvParseException {
+        String[] parts = line.split(CsvSaver.SEPARATOR, -1);
         if (parts.length < BASE_FIELDS) {
             throw new CsvParseException("Недостаточно полей", lineNumber, CsvErrorCode.WRONG_FIELD_COUNT);
         }

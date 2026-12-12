@@ -16,13 +16,11 @@ import javafx.scene.layout.VBox;
 import javafx.stage.FileChooser;
 import javafx.stage.Stage;
 import org.example.csv.CsvParseException;
-import org.example.csv.LoadResult;
-import org.example.io.SerializationException;
 import org.example.model.Contact;
+import org.example.model.CorporateContact;
 import org.example.model.Editable;
 import org.example.store.ContactStore;
 import org.example.store.DuplicateKeyException;
-import org.example.store.KeyNotFoundException;
 import org.example.tasks.ExportTask;
 import org.example.tasks.GenerateTask;
 import org.example.tasks.ImportTask;
@@ -30,16 +28,19 @@ import org.example.tasks.LoadCsvTask;
 import org.example.tasks.SaveCsvTask;
 
 import java.io.File;
+import java.util.List;
+import java.util.Locale;
 
 public class MainApp extends Application {
 
     private static final int MAX_TRIE_NODES = 300;
     private static final int MAX_GENERATE = 1_000_000;
-    private static final int MAX_ERRORS_SHOWN = 50;
+    private static final int MAX_ERRORS_SHOWN = 20;
 
     private ContactStore store = new ContactStore();
     private final ObservableList<Contact> rows = FXCollections.observableArrayList();
     private String lastKey;
+
     private Stage stage;
     private final ContactTable table = new ContactTable(rows);
     private final TriePane triePane = new TriePane();
@@ -48,8 +49,8 @@ public class MainApp extends Application {
     private final TextField countField = new TextField("1000");
     private final Label foundLabel = new Label();
     private final Button editButton = new Button("Изменить");
-    private final HBox searchBar = new HBox(8);
     private final HBox buttonBar = new HBox(8);
+    private final HBox searchBar = new HBox(8);
     private final StatusBarView statusBar = new StatusBarView();
     private final TaskRunner runner = new TaskRunner(statusBar, busy -> {
         buttonBar.setDisable(busy);
@@ -66,11 +67,7 @@ public class MainApp extends Application {
         });
         runner.setOnError(error -> {
             statusBar.setStatus("Ошибка");
-            if (error instanceof SerializationException se) {
-                Alerts.error("Файл не прочитан [" + se.getError() + "]\n" + error.getMessage());
-            } else {
-                Alerts.error(error.getMessage());
-            }
+            Alerts.error(error.getMessage());
         });
         watchSelection();
         createButtonBar();
@@ -86,6 +83,7 @@ public class MainApp extends Application {
         root.setTop(top);
         root.setCenter(center);
         root.setBottom(statusBar.getRoot());
+
         stage.setTitle("Справочник контактов");
         stage.setScene(new Scene(root, 1200, 700));
         stage.show();
@@ -117,11 +115,9 @@ public class MainApp extends Application {
         editButton.setDisable(true);
         Button deleteButton = new Button("Удалить");
         deleteButton.setOnAction(e -> deleteContact());
-        Button clearButton = new Button("Очистить");
-        clearButton.setOnAction(e -> clearAll());
 
         buttonBar.getChildren().addAll(loadButton, saveButton, importButton, exportButton,
-                addButton, editButton, deleteButton, clearButton);
+                addButton, editButton, deleteButton);
         buttonBar.setAlignment(Pos.CENTER_LEFT);
     }
 
@@ -155,28 +151,21 @@ public class MainApp extends Application {
             store = newStore;
             lastKey = null;
             refresh();
-            LoadResult result = task.getValue();
-            statusBar.setStatus("Загружено контактов: " + result.getLoaded());
-            if (result.hasErrors()) {
-                showLoadErrors(result);
+            statusBar.setStatus("Загружено контактов: " + store.size());
+            if (!task.getValue().isEmpty()) {
+                showLoadErrors(task.getValue());
             }
         });
         runner.run(task);
     }
 
-    private void showLoadErrors(LoadResult result) {
-        StringBuilder text = new StringBuilder();
-        int shown = 0;
-        for (CsvParseException error : result.getErrors()) {
-            if (shown == MAX_ERRORS_SHOWN) {
-                text.append("...");
-                break;
-            }
-            text.append("Строка ").append(error.getLineNumber()).append(": ")
-                    .append(error.getMessage()).append(" [").append(error.getErrorCode()).append("]\n");
-            shown++;
+    private void showLoadErrors(List<CsvParseException> errors) {
+        String text = "Пропущено строк: " + errors.size() + "\n";
+        for (int i = 0; i < errors.size() && i < MAX_ERRORS_SHOWN; i++) {
+            CsvParseException error = errors.get(i);
+            text += "Строка " + error.getLineNumber() + ": " + error.getMessage() + " [" + error.getErrorCode() + "]\n";
         }
-        Alerts.warning("Пропущено строк: " + result.getErrors().size(), text.toString());
+        Alerts.warning(text);
     }
 
     private void saveCsv() {
@@ -190,8 +179,7 @@ public class MainApp extends Application {
         if (file == null) {
             return;
         }
-        runner.setOnSuccess(
-                () -> statusBar.setStatus("Сохранено в " + file.getName()));
+        runner.setOnSuccess(() -> statusBar.setStatus("Сохранено в " + file.getName()));
         runner.run(new SaveCsvTask(file.toPath(), store.toArray()));
     }
 
@@ -223,14 +211,22 @@ public class MainApp extends Application {
             return;
         }
         FileChooser chooser = formatChooser();
-        chooser.setInitialFileName("contacts.json");
-        File file = chooser.showSaveDialog(stage);
-        if (file == null) {
+        chooser.setInitialFileName("contacts");
+        File chosen = chooser.showSaveDialog(stage);
+        if (chosen == null) {
             return;
         }
-        runner.setOnSuccess(
-                () -> statusBar.setStatus("Экспортировано в " + file.getName()));
+        File file = withExtension(chosen, chooser.getSelectedExtensionFilter());
+        runner.setOnSuccess(() -> statusBar.setStatus("Экспортировано в " + file.getName()));
         runner.run(new ExportTask(file.toPath(), store.toArray()));
+    }
+
+    private File withExtension(File file, FileChooser.ExtensionFilter filter) {
+        String name = file.getName().toLowerCase(Locale.ROOT);
+        if (name.endsWith(".json") || name.endsWith(".ctb") || filter == null) {
+            return file;
+        }
+        return new File(file.getPath() + filter.getExtensions().get(0).substring(1));
     }
 
     private FileChooser formatChooser() {
@@ -260,14 +256,14 @@ public class MainApp extends Application {
         if (!(selected instanceof Editable)) {
             return;
         }
-        new ContactDialog(selected).showAndWait().ifPresent(changed -> {
+        new ContactDialog((CorporateContact) selected).showAndWait().ifPresent(changed -> {
             try {
                 store.update(selected.getName(), changed);
                 lastKey = changed.getName();
                 refresh();
                 table.getSelectionModel().select(changed);
                 statusBar.setStatus("Изменён " + changed.getName());
-            } catch (DuplicateKeyException | KeyNotFoundException e) {
+            } catch (DuplicateKeyException e) {
                 Alerts.error(e.getMessage());
             }
         });
@@ -282,15 +278,6 @@ public class MainApp extends Application {
         lastKey = selected.getName();
         refresh();
         statusBar.setStatus("Удалён " + selected.getName());
-    }
-
-    private void clearAll() {
-        if (store.size() > 0 && Alerts.confirm("Удалить все контакты?")) {
-            store.clear();
-            lastKey = null;
-            refresh();
-            statusBar.setStatus("Справочник очищен");
-        }
     }
 
     private void findContact() {

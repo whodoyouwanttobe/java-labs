@@ -1,0 +1,16 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "type": "java",
+            "name": "Окно",
+            "request": "launch",
+            "mainClass": "org.example.Main",
+            "projectName": "lab1",
+            "cwd": "${workspaceFolder}",
+            "console": "internalConsole",
+            "vmArgs": "-Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8 -Dfile.encoding=UTF-8"
+        }
+    ]
+}
+

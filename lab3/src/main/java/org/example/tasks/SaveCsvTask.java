@@ -18,7 +18,7 @@ public class SaveCsvTask extends Task<Void> {
 
     @Override
     protected Void call() throws Exception {
-        updateMessage("Сохранение в " + file.getFileName());
+        updateMessage("схранение в " + file.getFileName());
         new CsvSaver().save(file, contacts);
         return null;
     }

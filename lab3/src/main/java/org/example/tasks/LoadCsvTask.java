@@ -2,12 +2,13 @@ package org.example.tasks;
 
 import javafx.concurrent.Task;
 import org.example.csv.CsvLoader;
-import org.example.csv.LoadResult;
+import org.example.csv.CsvParseException;
 import org.example.store.ContactStore;
 
 import java.nio.file.Path;
+import java.util.List;
 
-public class LoadCsvTask extends Task<LoadResult> {
+public class LoadCsvTask extends Task<List<CsvParseException>> {
 
     private final Path file;
     private final ContactStore store;
@@ -18,8 +19,8 @@ public class LoadCsvTask extends Task<LoadResult> {
     }
 
     @Override
-    protected LoadResult call() throws Exception {
-        updateMessage("Загрузка " + file.getFileName());
+    protected List<CsvParseException> call() throws Exception {
+        updateMessage("загрузка " + file.getFileName());
         return new CsvLoader().load(file, store, this::updateProgress);
     }
 }

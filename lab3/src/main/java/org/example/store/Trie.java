@@ -2,7 +2,6 @@ package org.example.store;
 
 import java.util.Arrays;
 import java.util.Locale;
-import java.util.function.IntFunction;
 
 public class Trie<V> {
 
@@ -70,7 +69,7 @@ public class Trie<V> {
         }
     }
 
-    private Node<V> root = new Node<>(' ');
+    private final Node<V> root = new Node<>(' ');
     private int nodeCount = 1;
 
     public static String normalize(String key) {
@@ -127,14 +126,11 @@ public class Trie<V> {
         return node == null ? 0 : node.count;
     }
 
-    public V[] findWithPrefix(String prefix, int limit, IntFunction<V[]> newArray) {
+    public void collect(String prefix, V[] result) {
         Node<V> node = find(normalizePrefix(prefix));
-        if (node == null) {
-            return newArray.apply(0);
+        if (node != null) {
+            collect(node, result, 0);
         }
-        V[] result = newArray.apply(Math.min(limit, node.count));
-        collect(node, result, 0);
-        return result;
     }
 
     public int size() {
@@ -143,11 +139,6 @@ public class Trie<V> {
 
     public int nodeCount() {
         return nodeCount;
-    }
-
-    public void clear() {
-        root = new Node<>(' ');
-        nodeCount = 1;
     }
 
     public TrieNodeView snapshot(String prefix, int maxNodes) {
@@ -165,7 +156,7 @@ public class Trie<V> {
             for (int i = 0; i < node.childCount && size < maxNodes; i++) {
                 queue[size] = node.children[i];
                 views[size] = toView(node.children[i]);
-                views[head].children()[i] = views[size];
+                views[head].children[i] = views[size];
                 size++;
             }
         }
@@ -206,7 +197,6 @@ public class Trie<V> {
     }
 
     private TrieNodeView toView(Node<V> node) {
-        return new TrieNodeView(node.symbol, node.value != null, node.count,
-                new TrieNodeView[node.childCount]);
+        return new TrieNodeView(node.symbol, node.value != null, node.count, node.childCount);
     }
 }

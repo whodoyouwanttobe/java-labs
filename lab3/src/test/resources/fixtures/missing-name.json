@@ -1,7 +1,7 @@
 {
   "schema_version" : 1,
   "contacts" : [
-    { "type" : "contact", "name" : "Анна Белова", "phone" : "+7913" },
-    { "type" : "contact", "phone" : "+7914" }
+    { "type" : "Contact", "name" : "Анна Белова", "phone" : "+7913" },
+    { "type" : "Contact", "phone" : "+7914" }
   ]
 }

@@ -3,6 +3,13 @@
     "configurations": [
         {
             "type": "java",
+            "name": "Main",
+            "request": "launch",
+            "mainClass": "org.example/org.example.Main",
+            "projectName": "lab4"
+        },
+        {
+            "type": "java",
             "name": "Окно",
             "request": "launch",
             "mainClass": "org.example.Main",

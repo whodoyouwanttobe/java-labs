@@ -18,7 +18,7 @@ public class GenerateTask extends Task<Integer> {
 
     @Override
     protected Integer call() {
-        updateMessage("Генерация " + count + " контактов");
+        updateMessage("генерация " + count + " контактов");
         ContactGenerator generator = new ContactGenerator();
         int added = 0;
         while (added < count && !isCancelled()) {

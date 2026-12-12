@@ -2,12 +2,8 @@ package org.example.ui;
 
 import javafx.scene.control.Alert;
 import javafx.scene.control.ButtonType;
-import javafx.scene.control.TextArea;
 
 public class Alerts {
-
-    private Alerts() {
-    }
 
     public static void error(String message) {
         Alert alert = new Alert(Alert.AlertType.ERROR, message);
@@ -15,13 +11,9 @@ public class Alerts {
         alert.showAndWait();
     }
 
-    public static void warning(String message, String details) {
+    public static void warning(String message) {
         Alert alert = new Alert(Alert.AlertType.WARNING, message);
         alert.setHeaderText(null);
-        TextArea area = new TextArea(details);
-        area.setEditable(false);
-        alert.getDialogPane().setExpandableContent(area);
-        alert.getDialogPane().setExpanded(true);
         alert.showAndWait();
     }
 

@@ -16,8 +16,8 @@
 | Пакет | Классы | Назначение |
 |---|---|---|
 | `model` | `Contact`, `EmergencyContact`, `CorporateContact`, `Editable` | контакты из ЛР1 |
-| `store` | `Store<T>`, `Trie<V>`, `TrieStore<T>`, `ContactStore`, `TrieNodeView`, исключения | хранилище на префиксном дереве |
-| `csv` | `CsvLoader`, `CsvSaver`, `CsvFormat`, `LoadResult`, `CsvParseException`, `CsvErrorCode`, `ProgressListener` | чтение и запись CSV |
+| `store` | `Trie<V>`, `ContactStore`, `TrieNodeView`, `DuplicateKeyException` | хранилище на префиксном дереве |
+| `csv` | `CsvLoader`, `CsvSaver`, `CsvParseException`, `CsvErrorCode`, `ProgressListener` | чтение и запись CSV |
 | `generator` | `ContactGenerator` | случайные контакты |
 | `tasks` | `LoadCsvTask`, `SaveCsvTask`, `GenerateTask` | фоновые задачи JavaFX |
 | `ui` | `MainApp`, `ContactTable`, `ContactDialog`, `TriePane`, `Alerts` | окно |
@@ -42,24 +42,20 @@
 | поиск `get` | O(L · log k) | то же |
 | удаление `remove` | O(L · log k) | спуск и подъём обратно с уменьшением счётчиков, пустые ветки удаляются |
 | подсчёт в поддереве `countWithPrefix` | O(P · log k) | спуск по префиксу, ответ уже лежит в `count` |
-| автодополнение `findWithPrefix` | O(P · log k + m) | спуск по префиксу, потом обход, пока не наберём m результатов |
+| автодополнение `collect` | O(P · log k + m) | спуск по префиксу, потом обход, пока не наберём m результатов |
 
 L — длина имени, P — длина префикса, k — число детей у узла (не больше размера алфавита).
 
 ## Хранилище и потоки
 
-`Store<T>` — интерфейс хранилища. `TrieStore<T>` реализует его на `Trie` и получает функцию,
-которая достаёт ключ из объекта (`Contact::getName`), и функцию создания массива (`Contact[]::new`).
-Она нужна, потому что в Java нельзя написать `new T[n]`. `ContactStore` — это `TrieStore<Contact>`
-с этими двумя функциями.
+`ContactStore` — хранилище контактов. Внутри `Trie<Contact>`, ключ — имя контакта.
 
 - `add` бросает `DuplicateKeyException`, если имя занято;
-- `update` бросает `KeyNotFoundException`, если старого имени нет, и `DuplicateKeyException`,
-  если новое имя занято другим контактом.
+- `update` бросает `DuplicateKeyException`, если новое имя занято другим контактом.
 
-Все методы `TrieStore` объявлены `synchronized`: пока один поток работает с деревом, остальные ждут.
+Все методы `ContactStore` объявлены `synchronized`: пока один поток работает с деревом, остальные ждут.
 `RaceDemo` запускает 8 потоков, которые пишут в голый `Trie` (часть записей теряется) и в
-`TrieStore` (всё на месте). Это же проверяет `ConcurrentWriteTest`.
+`ContactStore` (всё на месте). Это же проверяет `ConcurrentWriteTest`.
 
 ## Окно
 
@@ -74,3 +70,12 @@ L — длина имени, P — длина префикса, k — число
   Поэтому при отмене данные не меняются.
 - Изменять можно только контакты, которые реализуют `Editable` (корпоративные). Экстренные
   контакты только для чтения.
+- «Добавить» создаёт только корпоративный контакт: по заданию через диалог создаются только
+  редактируемые типы, остальные появляются из файла.
+
+## CSV
+
+Строка разбирается через `split(";", -1)`, первая строка — заголовок. Кавычек нет: если в поле есть
+`;` или перенос строки, `CsvSaver` не сохраняет файл, а бросает `IOException`, иначе строка разъехалась
+бы по столбцам. Битые строки пропускаются, загрузчик возвращает список `CsvParseException` с номером
+строки и кодом `CsvErrorCode`.

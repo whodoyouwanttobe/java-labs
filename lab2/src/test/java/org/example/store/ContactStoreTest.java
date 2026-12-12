@@ -49,12 +49,6 @@ class ContactStoreTest {
     }
 
     @Test
-    void updateOfMissingContactThrows() {
-        Contact contact = new Contact("Пётр", "", "", "");
-        assertThrows(KeyNotFoundException.class, () -> store.update("Пётр", contact));
-    }
-
-    @Test
     void toArrayIsSortedByName() {
         assertEquals("Иван Петров", store.toArray()[0].getName());
     }

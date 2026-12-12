@@ -3,6 +3,7 @@ package org.example.model;
 import java.util.Objects;
 
 public class Contact {
+
     protected final String name;
     protected final String phone;
     protected final String email;
@@ -53,10 +54,5 @@ public class Contact {
     @Override
     public int hashCode() {
         return Objects.hash(name, phone, email, organization);
-    }
-
-    @Override
-    public String toString() {
-        return getType() + " " + name;
     }
 }

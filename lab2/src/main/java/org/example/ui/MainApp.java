@@ -18,23 +18,23 @@ import javafx.scene.layout.VBox;
 import javafx.stage.FileChooser;
 import javafx.stage.Stage;
 import org.example.csv.CsvParseException;
-import org.example.csv.LoadResult;
 import org.example.model.Contact;
+import org.example.model.CorporateContact;
 import org.example.model.Editable;
 import org.example.store.ContactStore;
 import org.example.store.DuplicateKeyException;
-import org.example.store.KeyNotFoundException;
 import org.example.tasks.GenerateTask;
 import org.example.tasks.LoadCsvTask;
 import org.example.tasks.SaveCsvTask;
 
 import java.io.File;
+import java.util.List;
 
 public class MainApp extends Application {
 
     private static final int MAX_TRIE_NODES = 300;
     private static final int MAX_GENERATE = 1_000_000;
-    private static final int MAX_ERRORS_SHOWN = 50;
+    private static final int MAX_ERRORS_SHOWN = 20;
 
     private ContactStore store = new ContactStore();
     private final ObservableList<Contact> rows = FXCollections.observableArrayList();
@@ -101,10 +101,9 @@ public class MainApp extends Application {
         editButton.setDisable(true);
         Button deleteButton = new Button("Удалить");
         deleteButton.setOnAction(e -> deleteContact());
-        Button clearButton = new Button("Очистить");
-        clearButton.setOnAction(e -> clearAll());
 
-        buttonBar.getChildren().addAll(loadButton, saveButton, addButton, editButton, deleteButton, clearButton);
+        buttonBar.getChildren().addAll(loadButton, saveButton,
+                addButton, editButton, deleteButton);
         buttonBar.setAlignment(Pos.CENTER_LEFT);
     }
 
@@ -149,27 +148,20 @@ public class MainApp extends Application {
             store = newStore;
             lastKey = null;
             refresh();
-            LoadResult result = task.getValue();
-            statusLabel.setText("Загружено контактов: " + result.getLoaded());
-            if (result.hasErrors()) {
-                showLoadErrors(result);
+            statusLabel.setText("Загружено контактов: " + store.size());
+            if (!task.getValue().isEmpty()) {
+                showLoadErrors(task.getValue());
             }
         });
     }
 
-    private void showLoadErrors(LoadResult result) {
-        StringBuilder text = new StringBuilder();
-        int shown = 0;
-        for (CsvParseException error : result.getErrors()) {
-            if (shown == MAX_ERRORS_SHOWN) {
-                text.append("...");
-                break;
-            }
-            text.append("Строка ").append(error.getLineNumber()).append(": ")
-                    .append(error.getMessage()).append(" [").append(error.getErrorCode()).append("]\n");
-            shown++;
+    private void showLoadErrors(List<CsvParseException> errors) {
+        String text = "Пропущено строк: " + errors.size() + "\n";
+        for (int i = 0; i < errors.size() && i < MAX_ERRORS_SHOWN; i++) {
+            CsvParseException error = errors.get(i);
+            text += "Строка " + error.getLineNumber() + ": " + error.getMessage() + " [" + error.getErrorCode() + "]\n";
         }
-        Alerts.warning("Пропущено строк: " + result.getErrors().size(), text.toString());
+        Alerts.warning(text);
     }
 
     private void saveCsv() {
@@ -212,14 +204,14 @@ public class MainApp extends Application {
         if (!(selected instanceof Editable)) {
             return;
         }
-        new ContactDialog(selected).showAndWait().ifPresent(changed -> {
+        new ContactDialog((CorporateContact) selected).showAndWait().ifPresent(changed -> {
             try {
                 store.update(selected.getName(), changed);
                 lastKey = changed.getName();
                 refresh();
                 table.getSelectionModel().select(changed);
                 statusLabel.setText("Изменён " + changed.getName());
-            } catch (DuplicateKeyException | KeyNotFoundException e) {
+            } catch (DuplicateKeyException e) {
                 Alerts.error(e.getMessage());
             }
         });
@@ -234,15 +226,6 @@ public class MainApp extends Application {
         lastKey = selected.getName();
         refresh();
         statusLabel.setText("Удалён " + selected.getName());
-    }
-
-    private void clearAll() {
-        if (store.size() > 0 && Alerts.confirm("Удалить все контакты?")) {
-            store.clear();
-            lastKey = null;
-            refresh();
-            statusLabel.setText("Справочник очищен");
-        }
     }
 
     private void findContact() {

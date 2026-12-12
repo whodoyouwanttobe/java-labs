@@ -24,6 +24,6 @@ public interface Serializer {
         if (name.endsWith(".ctb")) {
             return new BinarySerializer();
         }
-        throw new IllegalArgumentException("Поддерживаются только файлы .json и .ctb");
+        throw new IllegalArgumentException("поддерживаются только файлы .json и .ctb");
     }
 }

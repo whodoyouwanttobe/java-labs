@@ -79,19 +79,23 @@ class TrieTest {
     }
 
     @Test
-    void findWithPrefixReturnsAlphabeticalOrder() {
-        assertArrayEquals(new String[]{"1", "2", "3"}, trie.findWithPrefix("и", 10, String[]::new));
+    void collectReturnsAlphabeticalOrder() {
+        String[] result = new String[3];
+        trie.collect("и", result);
+        assertArrayEquals(new String[]{"1", "2", "3"}, result);
     }
 
     @Test
-    void findWithPrefixRespectsLimit() {
-        assertEquals(2, trie.findWithPrefix("и", 2, String[]::new).length);
+    void collectStopsWhenArrayIsFull() {
+        String[] result = new String[2];
+        trie.collect("и", result);
+        assertArrayEquals(new String[]{"1", "2"}, result);
     }
 
     @Test
     void snapshotStopsAtNodeLimit() {
         TrieNodeView root = trie.snapshot("", 3);
-        assertNull(root.children()[0].children()[0]);
+        assertNull(root.children[0].children[0]);
     }
 
     @Test
